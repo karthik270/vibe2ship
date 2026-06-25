@@ -1,0 +1,6 @@
+{
+  "name": "AI Agentic Planner",
+  "description": "An autonomous AI productivity companion that continuously reasons over deadlines, schedules focus blocks, breaks down goals into plans, and auto-executes tasks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
