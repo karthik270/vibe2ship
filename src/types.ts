@@ -77,6 +77,13 @@ export interface ExecutedAction {
   timestamp: string;
 }
 
+export interface ChatMessage {
+  id: string;
+  sender: "user" | "bot";
+  text: string;
+  timestamp: string;
+}
+
 export interface DBState {
   preferences: UserPreferences;
   tasks: Task[];
@@ -86,4 +93,5 @@ export interface DBState {
   notifications: Notification[];
   agentLogs: AgentLog[];
   executedActions: ExecutedAction[];
+  chatHistory?: ChatMessage[];
 }

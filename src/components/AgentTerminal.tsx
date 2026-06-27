@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Terminal, Send, Sparkles, AlertTriangle, Shield, CheckCircle2, RotateCcw } from "lucide-react";
+import { Send, Sparkles, AlertTriangle, Shield, CheckCircle2, RotateCcw, Calendar, CheckSquare } from "lucide-react";
 import { AgentLog } from "../types";
+import FormattedText from "./FormattedText";
 
 interface AgentTerminalProps {
   logs: AgentLog[];
@@ -37,88 +38,91 @@ export default function AgentTerminal({
     : logs.filter(log => log.agent === selectedAgentFilter);
 
   return (
-    <div className="bg-black text-white border-[3px] border-black rounded-none overflow-hidden shadow-none flex flex-col h-[520px]" id="agent-terminal-panel">
+    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm flex flex-col h-[550px] transition-all duration-300" id="agent-terminal-panel">
       {/* Header */}
-      <div className="bg-zinc-900 px-4 py-3 border-b-[3px] border-black flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="bg-slate-50/80 px-5 py-4 border-b border-slate-200/80 flex items-center justify-between">
+        <div className="flex items-center gap-3">
           <div className="flex gap-1.5">
-            <span className="w-3 h-3 rounded-none bg-red-600"></span>
-            <span className="w-3 h-3 rounded-none bg-yellow-500"></span>
-            <span className="w-3 h-3 rounded-none bg-emerald-500"></span>
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
+            <span className="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
           </div>
-          <span className="text-xs font-mono text-white font-black ml-2 flex items-center gap-1.5 uppercase tracking-wider">
-            <Terminal size={14} className="text-[#2563eb]" />
-            CORE_AGENT_ORCHESTRATOR_LOGS_v4.2
+          <span className="text-xs font-semibold text-slate-800 ml-1.5 flex items-center gap-2">
+            <Sparkles size={14} className="text-indigo-600 animate-pulse" />
+            Workspace Coordinator
+          </span>
+          <span className="hidden sm:inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase tracking-wide">
+            ⚡ Proactive Agent Active
           </span>
         </div>
         
         <button
           onClick={onClearLogs}
-          className="text-zinc-400 hover:text-white transition-colors p-1 cursor-pointer"
-          title="Clear Agent Traces"
+          className="text-slate-400 hover:text-slate-600 transition-colors p-1.5 hover:bg-slate-100 rounded-lg cursor-pointer"
+          title="Clear logs history"
           id="clear-logs-btn"
         >
-          <RotateCcw size={14} />
+          <RotateCcw size={13} />
         </button>
       </div>
 
-      {/* Preset Action Grid */}
-      <div className="bg-zinc-950 p-3 border-b-[3px] border-black flex flex-col gap-2">
-        <p className="text-[10px] font-mono text-zinc-400 uppercase tracking-widest font-black">
-          ⚡ TRIGGER AUTONOMOUS WORKFLOWS
+      {/* Quick Action Suggestion Grid */}
+      <div className="bg-slate-50/40 p-4 border-b border-slate-200/60 flex flex-col gap-2.5">
+        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+          💡 Quick Assist Commands
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           <button
             onClick={() => loadPreset("I have a critical deadline in 2 hours, help me!")}
             disabled={loading}
-            className="bg-zinc-900 hover:bg-red-600 text-white border-[2px] border-black py-1.5 px-3 text-xs font-black text-left flex items-start gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+            className="group bg-white hover:bg-red-50/30 hover:border-red-200 text-slate-700 border border-slate-200 rounded-xl p-3 text-left flex items-start gap-2.5 transition-all duration-200 cursor-pointer disabled:opacity-40 shadow-xs"
             id="preset-emergency"
           >
-            <AlertTriangle size={14} className="mt-0.5 shrink-0 text-red-500 group-hover:text-white animate-pulse" />
-            <div>
-              <p className="font-black uppercase tracking-tight text-[11px]">Emergency Rescue</p>
-              <p className="text-[10px] opacity-70 font-sans font-normal">Defer minor tasks, schedule blocks</p>
+            <AlertTriangle size={15} className="mt-0.5 shrink-0 text-red-500 group-hover:scale-110 transition-transform" />
+            <div className="min-w-0">
+              <p className="font-semibold text-xs text-slate-800 group-hover:text-red-600 transition-colors">Emergency Assist</p>
+              <p className="text-[10px] text-slate-500 font-sans mt-0.5 truncate">Defer low-priority items</p>
             </div>
           </button>
 
           <button
             onClick={() => loadPreset("Plan preparaton goal for investor pitch next Friday")}
             disabled={loading}
-            className="bg-zinc-900 hover:bg-[#2563eb] text-white border-[2px] border-black py-1.5 px-3 text-xs font-black text-left flex items-start gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+            className="group bg-white hover:bg-indigo-50/30 hover:border-indigo-200 text-slate-700 border border-slate-200 rounded-xl p-3 text-left flex items-start gap-2.5 transition-all duration-200 cursor-pointer disabled:opacity-40 shadow-xs"
             id="preset-decompose"
           >
-            <Sparkles size={14} className="mt-0.5 shrink-0 text-sky-400" />
-            <div>
-              <p className="font-black uppercase tracking-tight text-[11px]">Decompose Goal</p>
-              <p className="text-[10px] opacity-70 font-sans font-normal">Plan, split & schedule subtasks</p>
+            <Calendar size={15} className="mt-0.5 shrink-0 text-indigo-500 group-hover:scale-110 transition-transform" />
+            <div className="min-w-0">
+              <p className="font-semibold text-xs text-slate-800 group-hover:text-indigo-600 transition-colors">Plan Goal Details</p>
+              <p className="text-[10px] text-slate-500 font-sans mt-0.5 truncate">Break targets into tasks</p>
             </div>
           </button>
 
           <button
             onClick={() => loadPreset("Analyze productivity patterns and check at-risk deadlines")}
             disabled={loading}
-            className="bg-zinc-900 hover:bg-zinc-800 text-white border-[2px] border-black py-1.5 px-3 text-xs font-black text-left flex items-start gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+            className="group bg-white hover:bg-violet-50/30 hover:border-violet-200 text-slate-700 border border-slate-200 rounded-xl p-3 text-left flex items-start gap-2.5 transition-all duration-200 cursor-pointer disabled:opacity-40 shadow-xs"
             id="preset-analyze"
           >
-            <Shield size={14} className="mt-0.5 shrink-0 text-zinc-400" />
-            <div>
-              <p className="font-black uppercase tracking-tight text-[11px]">Proactive Risk Check</p>
-              <p className="text-[10px] opacity-70 font-sans font-normal">Scan for deadline proximity threats</p>
+            <Shield size={15} className="mt-0.5 shrink-0 text-violet-500 group-hover:scale-110 transition-transform" />
+            <div className="min-w-0">
+              <p className="font-semibold text-xs text-slate-800 group-hover:text-violet-600 transition-colors">Threat Scan</p>
+              <p className="text-[10px] text-slate-500 font-sans mt-0.5 truncate">Check close deadlines</p>
             </div>
           </button>
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="bg-zinc-950 px-3 py-1.5 border-b-[2px] border-black flex gap-1 overflow-x-auto scrollbar-none">
+      {/* Filters (Sleek Pills) */}
+      <div className="bg-slate-50/20 px-4 py-2 border-b border-slate-200 flex gap-1.5 overflow-x-auto scrollbar-none">
         {agents.map(ag => (
           <button
             key={ag}
             onClick={() => setSelectedAgentFilter(ag)}
-            className={`text-[10px] font-mono px-2 py-1 rounded-none transition-all shrink-0 cursor-pointer ${
+            className={`text-[10px] font-medium px-3 py-1 rounded-full transition-all duration-200 shrink-0 cursor-pointer ${
               selectedAgentFilter === ag
-                ? "bg-[#2563eb] text-white font-black uppercase tracking-wider border-[2px] border-black"
-                : "bg-zinc-900 text-zinc-400 hover:text-white uppercase tracking-wider"
+                ? "bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold"
+                : "bg-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-transparent"
             }`}
           >
             {ag}
@@ -127,99 +131,116 @@ export default function AgentTerminal({
       </div>
 
       {/* Terminal Output Area */}
-      <div className="flex-1 overflow-y-auto p-4 font-mono text-xs space-y-4 bg-zinc-950 scrollbar-thin scrollbar-thumb-zinc-800" id="terminal-logs-stream">
+      <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/50 scrollbar-thin" id="terminal-logs-stream">
         {filteredLogs.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-zinc-600 gap-1">
-            <Terminal size={24} className="opacity-40" />
-            <p className="text-[11px] font-black uppercase tracking-wider">No traces captured. Fire a trigger or chat above!</p>
+          <div className="h-full flex flex-col items-center justify-center text-slate-500 gap-2.5">
+            <div className="bg-white p-3 rounded-xl border border-slate-200">
+              <Calendar size={22} className="text-slate-400 animate-pulse" />
+            </div>
+            <p className="text-xs font-semibold text-slate-700">Your planning logs are empty</p>
+            <p className="text-[10px] text-slate-500 text-center font-sans max-w-[240px]">Ask the coordinator to prioritize, schedule, or check deadlines.</p>
           </div>
         ) : (
           filteredLogs.map((log) => {
-            let color = "text-emerald-400";
-            let tagBg = "bg-emerald-900/30 border-emerald-500/40";
+            let color = "text-emerald-700";
+            let tagBg = "bg-emerald-50 border-emerald-100";
             
             switch (log.agent) {
               case "Orchestrator":
-                color = "text-indigo-400";
-                tagBg = "bg-indigo-900/30 border-indigo-500/40";
+                color = "text-indigo-700";
+                tagBg = "bg-indigo-50 border-indigo-100";
                 break;
               case "Planner":
-                color = "text-sky-400";
-                tagBg = "bg-sky-900/30 border-sky-500/40";
+                color = "text-sky-700";
+                tagBg = "bg-sky-50 border-sky-100";
                 break;
               case "Prioritizer":
-                color = "text-amber-400";
-                tagBg = "bg-amber-900/30 border-amber-500/40";
+                color = "text-amber-700";
+                tagBg = "bg-amber-50 border-amber-100";
                 break;
               case "Scheduler":
-                color = "text-fuchsia-400";
-                tagBg = "bg-fuchsia-900/30 border-fuchsia-500/40";
+                color = "text-fuchsia-700";
+                tagBg = "bg-fuchsia-50 border-fuchsia-100";
                 break;
               case "Executor":
-                color = "text-rose-400";
-                tagBg = "bg-rose-900/30 border-rose-500/40";
+                color = "text-rose-700";
+                tagBg = "bg-rose-50 border-rose-100";
                 break;
               case "Nudge":
-                color = "text-teal-400";
-                tagBg = "bg-teal-900/30 border-teal-500/40";
+                color = "text-teal-700";
+                tagBg = "bg-teal-50 border-teal-100";
                 break;
             }
 
             return (
-              <div key={log.id} className="border-[2px] border-black bg-black p-3 rounded-none space-y-2 transition-all">
-                <div className="flex items-center justify-between border-b border-zinc-800 pb-1.5 text-[10px]">
-                  <span className={`px-2 py-0.5 rounded-none font-black border uppercase text-[9px] tracking-wider ${tagBg} ${color}`}>
-                     {log.agent} Agent
+              <div key={log.id} className="border border-slate-200 bg-white p-4 rounded-xl space-y-3 hover:border-slate-300 transition-colors duration-200 shadow-xs">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-[10px]">
+                  <span className={`px-2.5 py-0.5 rounded-full font-semibold border text-[10px] tracking-wide ${tagBg} ${color}`}>
+                     {log.agent}
                   </span>
-                  <span className="text-zinc-500 font-bold">
+                  <span className="text-slate-400 font-medium">
                     {new Date(log.timestamp).toLocaleTimeString()}
                   </span>
                 </div>
-                <div>
-                  <span className="text-[#2563eb] font-black uppercase text-[9px] tracking-widest block">THINK //</span>
-                  <span className="text-zinc-300 leading-relaxed font-bold">{log.thought}</span>
-                </div>
-                <div>
-                  <span className="text-zinc-500 font-black uppercase text-[9px] tracking-widest block">ACT //</span>
-                  <span className="text-zinc-400 flex items-center gap-1 font-bold">
-                    <span className="inline-block w-2 sm:w-auto text-[#2563eb] animate-pulse">❯</span>
-                    {log.action}
-                  </span>
-                </div>
-                {log.observation && (
-                  <div>
-                    <span className="text-emerald-500 font-black uppercase text-[9px] tracking-widest block">OBSERVE //</span>
-                    <span className="text-emerald-400/90 italic leading-relaxed font-bold">{log.observation}</span>
+                
+                <div className="space-y-2 text-xs">
+                  <div className="space-y-0.5">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">Reasoning Loop</span>
+                    <div className="text-slate-700 leading-relaxed font-medium">
+                      <FormattedText text={log.thought} />
+                    </div>
                   </div>
-                )}
+                  
+                  <div className="space-y-0.5">
+                    <span className="text-[9px] font-bold text-indigo-600/80 uppercase tracking-widest block">Execution Action</span>
+                    <div className="text-slate-600 flex items-start gap-1.5 font-medium">
+                      <span className="text-indigo-600 font-bold select-none mt-0.5">❯</span>
+                      <div className="flex-1">
+                        <FormattedText text={log.action} />
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {log.observation && (
+                    <div className="space-y-0.5 bg-slate-50 p-2.5 border border-slate-200/60 rounded-lg">
+                      <span className="text-[9px] font-bold text-emerald-700/80 uppercase tracking-widest block">Result Observed</span>
+                      <div className="text-slate-600 leading-relaxed font-medium block mt-0.5">
+                        <FormattedText text={log.observation} />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })
         )}
         
         {loading && (
-          <div className="flex items-center gap-2 text-zinc-400 text-[11px] animate-pulse py-2 font-black uppercase tracking-wider">
-            <span className="w-2 h-2 bg-[#2563eb] animate-ping"></span>
-            <span>Orchestrator executing tools...</span>
+          <div className="flex items-center gap-2.5 text-slate-500 text-xs py-2 font-medium">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
+            </span>
+            <span>Assistant is planning next routines...</span>
           </div>
         )}
       </div>
 
       {/* Input bar */}
-      <form onSubmit={handleSubmit} className="p-3 bg-black border-t-[3px] border-black flex items-center gap-2">
+      <form onSubmit={handleSubmit} className="p-4 bg-white border-t border-slate-200 flex items-center gap-3">
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={loading}
-          placeholder="Ex: Plan launch narratives, Decompose pitch, Defer non-criticals..."
-          className="flex-1 bg-zinc-900 border-[2px] border-black rounded-none px-3 py-2.5 text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-[#2563eb] min-w-0 font-bold"
+          placeholder="Ex: Prioritize overdue tasks, schedule investor pitch blocks..."
+          className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 min-w-0 transition-all font-medium"
           id="agent-command-input"
         />
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          className="bg-[#2563eb] hover:bg-blue-700 text-white border-[2px] border-black rounded-none p-2.5 transition-all cursor-pointer disabled:opacity-50 shrink-0"
+          className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl p-2.5 transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none hover:shadow-xs hover:-translate-y-0.5 active:translate-y-0 shrink-0 border border-indigo-500/10"
           id="send-command-btn"
         >
           <Send size={14} />

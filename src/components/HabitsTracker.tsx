@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Habit } from "../types";
-import { Flame, CheckCircle, Plus, Trash2, Dumbbell, Sparkles } from "lucide-react";
+import { Flame, CheckCircle, Plus, Trash2, Dumbbell, Sparkles, X, Check } from "lucide-react";
 
 interface HabitsTrackerProps {
   habits: Habit[];
@@ -33,28 +33,28 @@ export default function HabitsTracker({
   };
 
   return (
-    <div className="bg-white border-[3px] border-black rounded-none overflow-hidden shadow-none flex flex-col h-[240px]" id="habits-companion-panel">
+    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm flex flex-col h-[260px] transition-all duration-300 animate-fade-in" id="habits-companion-panel">
       {/* Header */}
-      <div className="border-b-[3px] border-black bg-white px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Dumbbell className="text-[#2563eb]" size={17} />
-          <h2 className="text-xs font-black uppercase tracking-widest text-black">Habit Streaks</h2>
+      <div className="border-b border-slate-200/80 bg-slate-50/80 px-5 py-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <Dumbbell className="text-indigo-600" size={17} />
+          <h2 className="text-xs font-semibold text-slate-800">Consistency Loops</h2>
         </div>
         <button
           onClick={() => setShowAddForm(!showAddForm)}
-          className="text-black hover:text-[#2563eb] p-1 cursor-pointer transition-colors"
+          className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1 rounded-lg transition-all cursor-pointer"
           title="Create habit"
         >
-          <Plus size={16} />
+          {showAddForm ? <X size={15} /> : <Plus size={15} />}
         </button>
       </div>
 
       {/* Body container */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      <div className="flex-1 overflow-y-auto p-4 space-y-3.5 scrollbar-thin">
         {showAddForm && (
           <form
             onSubmit={handleSubmit}
-            className="border-[2px] border-black bg-zinc-50 p-2 rounded-none gap-2 flex flex-col sm:flex-row items-center text-xs animate-fade-in"
+            className="border border-slate-200 bg-slate-50 p-3 rounded-xl gap-2.5 flex flex-col sm:flex-row items-center text-xs animate-fade-in"
             id="add-habit-form"
           >
             <input
@@ -62,21 +62,21 @@ export default function HabitsTracker({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex: Morning workout (45m)"
-              className="flex-1 bg-white border-[2px] border-black rounded-none px-2 py-1 font-bold focus:outline-none text-xs w-full"
+              placeholder="Ex: Mindful meditation (20m)"
+              className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 font-medium text-xs w-full"
             />
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-start">
               <select
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value as any)}
-                className="bg-white border-[2px] border-black rounded-none px-1.5 py-1 text-xs font-bold"
+                className="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-indigo-500 font-medium"
               >
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
               </select>
               <button
                 type="submit"
-                className="bg-[#2563eb] hover:bg-blue-700 text-white border-[2px] border-black rounded-none px-3 py-1 font-black uppercase tracking-wider cursor-pointer transition-all text-[10px]"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-4 py-1.5 font-semibold uppercase tracking-wider cursor-pointer transition-all text-[10px] shadow-sm border border-indigo-500/10"
               >
                 Save
               </button>
@@ -85,44 +85,49 @@ export default function HabitsTracker({
         )}
 
         {habits.length === 0 ? (
-          <p className="text-[10px] text-zinc-400 text-center font-mono font-black uppercase py-12">No active habits. Build discipline.</p>
+          <div className="h-full flex flex-col items-center justify-center text-slate-500 gap-1 p-6 py-8">
+            <Sparkles size={16} className="text-slate-400 animate-pulse mb-1" />
+            <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">No active habits</p>
+            <p className="text-[9px] text-slate-400 text-center font-sans">Build discipline loops to track completion velocity.</p>
+          </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {habits.map(habit => {
               const completed = isCompletedToday(habit.completion_logs);
               return (
                 <div
                   key={habit.id}
-                  className={`border-[2px] border-black rounded-none p-2.5 transition-all flex items-center justify-between gap-3 ${
+                  className={`border rounded-xl p-3 transition-all duration-200 flex items-center justify-between gap-3 ${
                     completed
-                      ? "bg-zinc-50 border-black"
-                      : "bg-white border-black"
+                      ? "bg-indigo-50/50 border-indigo-100 text-slate-700 shadow-xs"
+                      : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50/30"
                   }`}
                   id={`habit-item-${habit.id}`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <button
                       onClick={() => onToggleHabit(habit.id)}
-                      className={`rounded-none p-1 border-[2px] border-black transition-all cursor-pointer ${
+                      className={`rounded-lg p-1 border transition-all duration-250 cursor-pointer ${
                         completed
-                          ? "bg-black text-white"
-                          : "bg-white text-zinc-400 hover:bg-zinc-100 hover:text-black"
+                          ? "bg-indigo-600 border-indigo-500 text-white shadow-xs"
+                          : "bg-white border-slate-200 text-slate-400 hover:border-slate-400 hover:text-slate-600"
                       }`}
                       title={completed ? "Complete! Click to untoggle" : "Complete habit for today!"}
                       id={`habit-toggle-${habit.id}`}
                     >
-                      <CheckCircle size={14} />
+                      {completed ? <Check size={12} strokeWidth={3} /> : <CheckCircle size={12} />}
                     </button>
 
                     <div className="min-w-0">
-                      <h4 className={`text-xs font-black uppercase tracking-tight truncate ${completed ? "text-zinc-400 line-through opacity-70" : "text-black"}`}>
+                      <h4 className={`text-xs font-bold truncate ${completed ? "text-slate-400 line-through opacity-70" : "text-slate-800"}`}>
                         {habit.name}
                       </h4>
-                      <div className="flex items-center gap-1.5 font-mono text-[9px] font-bold text-zinc-500 uppercase">
-                        <span>{habit.frequency}</span>
+                      <div className="flex items-center gap-2 font-sans text-[10px] font-semibold text-slate-400">
+                        <span className="capitalize">{habit.frequency}</span>
                         <span>•</span>
-                        <span className="flex items-center text-red-600 font-bold">
-                          <Flame size={11} className="mr-0.5" /> {habit.streak}D STREAK
+                        <span className="flex items-center text-amber-600 font-semibold gap-0.5">
+                          <Flame size={12} className="text-amber-500 animate-pulse fill-amber-500/10" /> 
+                          <span>{habit.streak}d streak</span>
                         </span>
                       </div>
                     </div>
@@ -130,10 +135,10 @@ export default function HabitsTracker({
 
                   <button
                     onClick={() => onDeleteHabit(habit.id)}
-                    className="text-zinc-300 hover:text-red-600 transition-colors p-1 cursor-pointer"
+                    className="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1 rounded-lg transition-all cursor-pointer shrink-0"
                     title="Remove habit"
                   >
-                    <Trash2 size={12} />
+                    <Trash2 size={11} />
                   </button>
                 </div>
               );

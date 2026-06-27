@@ -79,10 +79,29 @@ To enhance productivity and prevent cognitive overload, the interface was re-arc
     *   *"Defer my low-impact tasks to free up my evening"*
 *   **Intelligent Fallback:** If API keys are unconfigured, a robust local state simulation engine takes over to resolve task urgency, insert scheduled blocks, and emit notifications, guaranteeing flawless execution without roadblocks.
 
+### 📝 Dynamic Rich-Markdown Text Formatter (`FormattedText`)
+*   Fully resolves raw markdown formatting printed by the LLM/simulation layers.
+*   Autodetects and formats headers (`##`, `###`), list bullets (`- `, `* `), inline code (`` `code` ``), and bold text (`**text**`) into elegant React nodes natively with no third-party package bulk.
+*   Enforces gorgeous typographic rhythm inside agent reasoning loops, actions, results, and speech banners.
+
 ### ⏱️ Urgency × Impact Priority Scoring
 *   Dynamic background prioritization algorithm:
     $$\text{Priority Score} = \text{Min}\left(100, \text{Max}\left(5, \frac{\text{Urgency} \times \text{Impact} \times 10}{0.7 + \text{Effort} \times 0.05}\right)\right)$$
 *   Tasks automatically shift visually between **High Priority** (glowing red badge), **Medium Priority** (amber badge), and **Low Priority** (slate badge) as deadlines grow closer.
+
+### 🚨 Deadline Rescue Mode
+*   Emergency intervention triggers with a single click or prompt on at-risk tasks.
+*   Instantly books **Emergency Focus Blocks** (e.g. 6:00 AM to 8:00 AM) specifically targeting immediate deliverables.
+*   Freezes/defers low-impact items and drafts stakeholder progress notifications to defend focus windows.
+
+### 🧠 Why-Now Priority Diagnostician
+*   An interactive diagnostic detail drawer for every task providing high-readability explanations of recommendation confidence scores.
+*   Dissects primary urgency drivers, impact weights, effort mitigations, and tracked rank-progression deltas since the last scan cycle.
+*   Recommends smart "Next Best Actions" (e.g. task decomposition vs booking blocks).
+
+### 📊 Outcome & Agent Analytics Dashboard
+*   Users can instantly toggle between standard operational lists and an high-impact metric dashboard.
+*   Displays critical outcome statistics: **Deadlines Saved by Agent**, **Intervention Success Rate**, **Protected Focus Hours (Deep Work)**, and **Weekly Adherence Rates**.
 
 ### 🔄 Multi-Tier Action Undo Pipeline (Rollback Engine)
 *   Every agent action or bulk mutation registers as a distinct record in the **Action Queue**.

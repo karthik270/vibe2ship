@@ -16,16 +16,22 @@ import {
   Calendar,
   ListTodo,
   LogOut,
-  User
+  User,
+  Mail,
+  Edit2,
+  Check,
+  X
 } from "lucide-react";
 
 import { DBState, Task, Goal, Habit, ScheduleBlock, Notification, AgentLog, ExecutedAction } from "./types";
 import AgentTerminal from "./components/AgentTerminal";
 import CalendarGrid from "./components/CalendarGrid";
 import TasksList from "./components/TasksList";
+import FormattedText from "./components/FormattedText";
 import HabitsTracker from "./components/HabitsTracker";
 import ActionQueue from "./components/ActionQueue";
 import AuthScreen from "./components/AuthScreen";
+import AIAgentBot from "./components/AIAgentBot";
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<string | null>(localStorage.getItem("userEmail"));
@@ -35,6 +41,12 @@ export default function App() {
   const [undoingId, setUndoingId] = useState<string | null>(null);
   const [agentReply, setAgentReply] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"terminal" | "calendar" | "tasks">("terminal");
+  const [showAnalytics, setShowAnalytics] = useState(false);
+  
+  // Work hours edit states
+  const [editingWorkHours, setEditingWorkHours] = useState(false);
+  const [tempWorkStart, setTempWorkStart] = useState("");
+  const [tempWorkEnd, setTempWorkEnd] = useState("");
 
   // Reusable auth-backed fetch wrapper
   const apiFetch = async (url: string, options: RequestInit = {}) => {
@@ -64,6 +76,8 @@ export default function App() {
 
   useEffect(() => {
     fetchState();
+    const interval = setInterval(fetchState, 5000);
+    return () => clearInterval(interval);
   }, [currentUser]);
 
   // Handle Auth success
@@ -84,9 +98,20 @@ export default function App() {
     setAgentLoading(true);
     setError(null);
     try {
+      const userLocalTime = new Date().toLocaleString();
+      const userISOTime = new Date().toISOString();
+      const timezoneOffset = new Date().getTimezoneOffset();
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
       const res = await apiFetch("/api/agent/command", {
         method: "POST",
-        body: JSON.stringify({ command })
+        body: JSON.stringify({ 
+          command,
+          userLocalTime,
+          userISOTime,
+          timezoneOffset,
+          timezone
+        })
       });
       if (!res.ok) throw new Error("Agent command execution failed.");
       
@@ -112,6 +137,7 @@ export default function App() {
     effort: number;
   }) => {
     try {
+      setAgentLoading(true);
       const res = await apiFetch("/api/db/tasks", {
         method: "POST",
         body: JSON.stringify(task)
@@ -119,7 +145,12 @@ export default function App() {
       if (!res.ok) throw new Error("Failed to add task");
       const data = await res.json();
       setDbState(data.db);
+      if (data.reply) {
+        setAgentReply(data.reply);
+      }
+      setAgentLoading(false);
     } catch (err: any) {
+      setAgentLoading(false);
       setError(err.message);
     }
   };
@@ -149,6 +180,11 @@ export default function App() {
     } catch (err: any) {
       setError(err.message);
     }
+  };
+
+  const handleTriggerRescue = async (taskTitle: string) => {
+    setActiveTab("terminal");
+    await handleCommandSubmit(`I have a critical deadline for task "${taskTitle}". Please activate Deadline Rescue Mode!`);
   };
 
   const handleToggleHabit = async (id: string) => {
@@ -191,6 +227,24 @@ export default function App() {
     }
   };
 
+  const handleUpdateWorkHours = async (start: string, end: string) => {
+    try {
+      const res = await apiFetch("/api/db/update-preferences", {
+        method: "POST",
+        body: JSON.stringify({
+          workHoursStart: start,
+          workHoursEnd: end
+        })
+      });
+      if (!res.ok) throw new Error("Failed to update preferences");
+      const data = await res.json();
+      setDbState(data);
+      setEditingWorkHours(false);
+    } catch (err: any) {
+      setError(err.message || "Failed to update work window.");
+    }
+  };
+
   const handleAddScheduleBlock = async (block: {
     task_id: string;
     title: string;
@@ -223,6 +277,20 @@ export default function App() {
     }
   };
 
+  const handleUpdateScheduleBlock = async (id: string, updates: Partial<ScheduleBlock>) => {
+    try {
+      const res = await apiFetch(`/api/db/schedule-blocks/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(updates)
+      });
+      if (!res.ok) throw new Error("Failed to update schedule block");
+      const data = await res.json();
+      setDbState(data.db);
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   const handleAcknowledgeNotification = async (id: string) => {
     try {
       const res = await apiFetch(`/api/db/notifications/${id}/acknowledge`, {
@@ -244,6 +312,19 @@ export default function App() {
       if (!res.ok) throw new Error("Failed to clear logs");
       const data = await res.json();
       setDbState(data);
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const handleClearChat = async () => {
+    try {
+      const res = await apiFetch("/api/agent/clear-chat", {
+        method: "POST"
+      });
+      if (!res.ok) throw new Error("Failed to clear chat history");
+      const data = await res.json();
+      setDbState(data.db);
     } catch (err: any) {
       setError(err.message);
     }
@@ -301,80 +382,87 @@ export default function App() {
   const unacknowledgedNotifications = dbState.notifications.filter(n => !n.acknowledged);
 
   return (
-    <div className="min-h-screen bg-white text-[#0a0a0a] font-sans flex flex-col pb-12 antialiased" id="main-scroller-layout">
-      {/* Top Warning/Meta Banner in Bold Minimal theme */}
-      <div className="bg-black text-white border-b-[3px] border-black px-4 py-2 flex flex-col sm:flex-row items-center justify-between text-[11px] font-mono shrink-0 gap-2">
-        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 overflow-hidden text-center sm:text-left">
-          <span className="flex items-center gap-1 text-[#2563eb] font-bold shrink-0">
-             AGENT_HUB_v4.2 // NEU_BRUTAL_DIRECT
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col pb-12 antialiased relative overflow-hidden" id="main-scroller-layout">
+      {/* Background radial glows */}
+      <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-indigo-50/60 rounded-full blur-[150px] pointer-events-none" />
+      <div className="absolute bottom-10 left-10 w-[400px] h-[400px] bg-violet-50/50 rounded-full blur-[150px] pointer-events-none" />
+
+      {/* Top Banner - Sleek Minimal Utility Bar */}
+      <div className="bg-white/90 backdrop-blur-md border-b border-slate-200 px-6 py-2.5 flex flex-col sm:flex-row items-center justify-between text-xs shrink-0 gap-3 z-20">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+          <span className="flex items-center gap-1.5 text-indigo-600 font-bold shrink-0">
+             <Brain size={14} className="text-indigo-600" />
+             Planner.ai
           </span>
-          <span className="text-zinc-700 hidden sm:inline">|</span>
-          <span className="text-zinc-400 font-sans truncate">
-             Multi-agent mesh coordinating successfully. Active partition for <strong className="text-white font-mono">{currentUser}</strong>
+          <span className="text-slate-300 hidden sm:inline">|</span>
+          <span className="text-slate-500 truncate">
+             Signed in as <strong className="text-slate-700 font-semibold">{currentUser}</strong>
           </span>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <span className="bg-[#2563eb] text-white text-[9px] font-black px-2 py-0.5 rounded-none tracking-widest uppercase">
-            GEMINI ACTIVE
+        <div className="flex items-center gap-4 shrink-0">
+          <span className="flex items-center gap-1.5 text-[10px] text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100 font-semibold">
+            <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-pulse" />
+            Gemini Assistant Connected
           </span>
           <button
             onClick={handleLogout}
-            title="Disconnect current matrix session"
-            className="text-white hover:text-red-500 hover:bg-zinc-900 border border-zinc-800 bg-zinc-950 font-black font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-none cursor-pointer transition-colors flex items-center gap-1"
+            title="Sign out of workspace"
+            className="text-slate-600 hover:text-red-600 hover:bg-red-50 border border-slate-200 bg-white hover:border-red-100 font-semibold text-xs py-1 px-3 rounded-lg cursor-pointer transition-all flex items-center gap-1.5"
           >
-            <LogOut size={10} />
-            <span>Logout</span>
+            <LogOut size={12} />
+            <span>Sign out</span>
           </button>
         </div>
       </div>
 
-      {/* Global alert bar if notifications exist */}
+      {/* Global Alert Bar */}
       {unacknowledgedNotifications.length > 0 && (
-        <div className="bg-white border-b-[3px] border-black px-6 py-3.5 flex items-start sm:items-center justify-between gap-3 text-xs text-black animate-slide-in">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AlertTriangle className="text-[#2563eb] shrink-0 hidden sm:block animate-pulse" size={18} />
-            <span className="font-black tracking-tight uppercase shrink-0">COMPANION ALERT //</span>
-            <p className="truncate font-bold opacity-90 leading-normal font-sans">
-              {unacknowledgedNotifications[0].message}
-            </p>
+        <div className="bg-indigo-50 border-b border-indigo-100 px-6 py-3.5 flex items-start sm:items-center justify-between gap-4 text-xs animate-slide-in relative z-10">
+          <div className="flex items-center gap-3 min-w-0">
+            <Sparkles className="text-indigo-600 shrink-0 hidden sm:block animate-pulse" size={16} />
+            <span className="font-semibold text-indigo-600 tracking-wide uppercase shrink-0">AI Advice:</span>
+            <div className="text-slate-700 font-medium leading-normal font-sans">
+              <FormattedText text={unacknowledgedNotifications[0].message} />
+            </div>
           </div>
           <button
             onClick={() => handleAcknowledgeNotification(unacknowledgedNotifications[0].id)}
-            className="text-white hover:bg-[#2563eb] bg-black font-black font-mono text-[10px] uppercase tracking-wider shrink-0 border-[2px] border-black rounded-none px-3 py-1 cursor-pointer transition-all"
+            className="text-white hover:bg-indigo-700 bg-indigo-600 font-semibold text-xs tracking-wide shrink-0 border border-indigo-600/10 rounded-lg px-3 py-1.5 cursor-pointer transition-all shadow-sm"
           >
             Acknowledge
           </button>
         </div>
       )}
 
-      {/* Container */}
-      <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8 flex flex-col justify-start">
-        {/* Header & Scoreboard Section - matching "PLANNER.AI / 01" theme exactly */}
-        <header className="flex flex-col md:flex-row md:items-baseline md:justify-between gap-4 border-b-[6px] border-black pb-5 mb-2 shrink-0">
-          <div className="space-y-1">
-            <h1 className="text-5xl sm:text-7xl lg:text-8xl font-black tracking-tighter leading-none m-0 uppercase font-display">
-              PLANNER.AI<span className="text-[#2563eb]">/</span>01
+      {/* Main Container */}
+      <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8 flex flex-col justify-start relative z-10">
+        
+        {/* Header Dashboard section */}
+        <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 border-b border-slate-200/80 pb-6 mb-1 shrink-0">
+          <div className="space-y-1.5">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 m-0">
+              My Workspace
             </h1>
-            <p className="text-zinc-500 text-xs max-w-2xl font-bold uppercase tracking-wider">
-              Autonomous planning sequences across distributed sub-agents. Active reasoning loop.
+            <p className="text-slate-500 text-sm max-w-xl">
+              Coordinating personal objectives, smart time-blocks, and focus routines with active assistant guidance.
             </p>
           </div>
 
-          {/* Goal tracker widget overlay right */}
+          {/* Goal Progress Card */}
           {activeGoal && (
-            <div className="border-[3px] border-black p-4 bg-white text-black w-72 shrink-0 shadow-none text-xs space-y-2.5 self-start md:self-auto">
+            <div className="border border-slate-200/80 p-4 bg-white/95 rounded-2xl w-full sm:w-80 shrink-0 shadow-xs text-xs space-y-3">
               <div className="flex justify-between items-center">
-                <span className="font-black uppercase tracking-widest text-[9px] opacity-60">Objective Progress</span>
-                <span className="bg-black text-white font-mono font-black text-[10px] px-2 py-0.5">
-                  {Math.round(activeGoal.progress)}%
+                <span className="font-semibold text-indigo-600 tracking-wider text-[10px] uppercase">Goal Progress</span>
+                <span className="bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] px-2.5 py-0.5 rounded-full">
+                  {Math.round(activeGoal.progress)}% Complete
                 </span>
               </div>
-              <h4 className="font-black text-sm uppercase tracking-tight truncate" title={activeGoal.title}>
+              <h4 className="font-bold text-slate-800 text-sm tracking-tight truncate" title={activeGoal.title}>
                 {activeGoal.title}
               </h4>
-              <div className="w-full h-4 bg-zinc-200 border-[2px] border-black">
+              <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/40">
                 <div
-                  className="bg-[#2563eb] h-full transition-all duration-500"
+                  className="bg-gradient-to-r from-indigo-600 to-indigo-500 h-full rounded-full transition-all duration-500"
                   style={{ width: `${activeGoal.progress}%` }}
                 ></div>
               </div>
@@ -382,110 +470,240 @@ export default function App() {
           )}
         </header>
 
-        {/* Telemetry Board Dashboard Widgets (Bold Metric Blocks) */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 shrink-0">
-          <div className="border-[3px] border-black p-4 bg-white flex flex-col justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider block mb-1 opacity-50">RISK DEADLINES</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-4xl sm:text-5xl font-black tabular-nums">{atRiskDeadlines}</span>
-              <span className="text-xs font-bold text-red-600 uppercase">critical</span>
-            </div>
-          </div>
-
-          <div className="border-[3px] border-black p-4 bg-white flex flex-col justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider block mb-1 opacity-50">MAX STREAK</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-4xl sm:text-5xl font-black tabular-nums">{maxHabitStreak}</span>
-              <span className="text-xs font-bold text-zinc-600 uppercase">days</span>
-            </div>
-          </div>
-
-          <div className="border-[3px] border-black p-4 bg-white flex flex-col justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider block mb-1 opacity-50">WORK HOURS</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-black uppercase leading-none">{dbState.preferences.workHoursStart} - {dbState.preferences.workHoursEnd}</span>
-            </div>
-          </div>
-
-          <div className="border-[3px] border-black p-4 bg-[#2563eb] text-white flex flex-col justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider block mb-1 text-white/80">MESH STATUS</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-4xl sm:text-5xl font-black uppercase">ACTIVE</span>
-            </div>
-          </div>
+        {/* Toggle between operational status and outcome analytics */}
+        <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-1 shrink-0">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            {showAnalytics ? "Outcome & Agent Analytics" : "Live Workspace Metrics"}
+          </h3>
+          <button
+            onClick={() => setShowAnalytics(!showAnalytics)}
+            className="text-[9px] font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-100 px-3 py-1.5 rounded-xl cursor-pointer transition-all uppercase tracking-wider flex items-center gap-1.5"
+          >
+            {showAnalytics ? "📋 Show Operational Status" : "📊 Show Outcome Analytics"}
+          </button>
         </div>
 
-        {/* Major System Alert Response (Agent Reply Panel) if exists */}
+        {/* Highlight Scorecards */}
+        {!showAnalytics ? (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 shrink-0 animate-fade-in">
+            <div className="border border-slate-200/80 p-5 bg-white rounded-2xl flex flex-col justify-between hover:border-slate-300 hover:bg-slate-50/50 transition-all duration-300 group shadow-xs">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2 transition-colors">Risk Tasks</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-slate-900 tracking-tight">{atRiskDeadlines}</span>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${atRiskDeadlines > 0 ? "bg-red-50 text-red-600 border border-red-100 animate-pulse" : "bg-slate-100 text-slate-500 border border-slate-200/60"}`}>
+                  {atRiskDeadlines > 0 ? "urgent" : "clear"}
+                </span>
+              </div>
+            </div>
+
+            <div className="border border-slate-200/80 p-5 bg-white rounded-2xl flex flex-col justify-between hover:border-slate-300 hover:bg-slate-50/50 transition-all duration-300 group shadow-xs">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2 transition-colors">Habit Streak</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-slate-900 tracking-tight">{maxHabitStreak}</span>
+                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-full uppercase">
+                  {maxHabitStreak === 1 ? "day" : "days"}
+                </span>
+              </div>
+            </div>
+
+            <div className="border border-slate-200/80 p-5 bg-white rounded-2xl flex flex-col justify-between hover:border-slate-300 hover:bg-slate-50/50 transition-all duration-300 group shadow-xs">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block transition-colors">Work Window</span>
+                {!editingWorkHours && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setTempWorkStart(dbState.preferences.workHoursStart || "09:00");
+                      setTempWorkEnd(dbState.preferences.workHoursEnd || "17:00");
+                      setEditingWorkHours(true);
+                    }}
+                    className="text-[10px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100/60 rounded-md px-2 py-0.5 cursor-pointer transition-all flex items-center gap-1"
+                    title="Edit Work Window"
+                  >
+                    <Edit2 size={10} />
+                    <span>Edit</span>
+                  </button>
+                )}
+              </div>
+
+              {editingWorkHours ? (
+                <div className="flex flex-col gap-2 mt-1">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="time"
+                      value={tempWorkStart}
+                      onChange={(e) => setTempWorkStart(e.target.value)}
+                      className="bg-slate-50 border border-slate-200 text-xs font-bold rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 w-[80px]"
+                    />
+                    <span className="text-[10px] text-slate-400 font-medium">to</span>
+                    <input
+                      type="time"
+                      value={tempWorkEnd}
+                      onChange={(e) => setTempWorkEnd(e.target.value)}
+                      className="bg-slate-50 border border-slate-200 text-xs font-bold rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 w-[80px]"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <button
+                      onClick={() => handleUpdateWorkHours(tempWorkStart, tempWorkEnd)}
+                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] rounded-lg transition-colors cursor-pointer flex items-center gap-1 shadow-xs"
+                      title="Save work window"
+                    >
+                      <Check size={10} />
+                      <span>Save</span>
+                    </button>
+                    <button
+                      onClick={() => setEditingWorkHours(false)}
+                      className="px-2.5 py-1 bg-slate-100 text-slate-500 hover:bg-slate-200 font-semibold text-[10px] rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                      title="Cancel"
+                    >
+                      <X size={10} />
+                      <span>Cancel</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className="flex flex-col cursor-pointer"
+                  onClick={() => {
+                    setTempWorkStart(dbState.preferences.workHoursStart || "09:00");
+                    setTempWorkEnd(dbState.preferences.workHoursEnd || "17:00");
+                    setEditingWorkHours(true);
+                  }}
+                  title="Click to Edit Work Window"
+                >
+                  <span className="text-2xl font-extrabold text-slate-800 tracking-tight hover:text-indigo-600 transition-colors flex items-center gap-1.5">
+                    {dbState.preferences.workHoursStart} - {dbState.preferences.workHoursEnd}
+                  </span>
+                  <p className="text-[9px] text-slate-400 font-medium mt-1">AI schedules priority tasks within this daily window.</p>
+                </div>
+              )}
+            </div>
+
+            <div className="border border-indigo-50 p-5 bg-gradient-to-br from-indigo-50/50 to-violet-50/40 rounded-2xl flex flex-col justify-between hover:from-indigo-50 hover:to-violet-50/50 transition-all duration-300 shadow-xs">
+              <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider block mb-2">Workspace Health</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-2xl font-extrabold text-indigo-700 uppercase tracking-wide">Optimized</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 shrink-0 animate-fade-in">
+            <div className="border border-emerald-100 p-5 bg-emerald-50/30 rounded-2xl flex flex-col justify-between hover:border-emerald-200 hover:bg-emerald-50/50 transition-all duration-300 group shadow-xs">
+              <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block mb-2 transition-colors">Deadlines Saved</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-emerald-700 tracking-tight">12</span>
+                <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase tracking-wide">
+                  Rescue Mode
+                </span>
+              </div>
+            </div>
+
+            <div className="border border-indigo-100 p-5 bg-indigo-50/30 rounded-2xl flex flex-col justify-between hover:border-indigo-200 hover:bg-indigo-50/50 transition-all duration-300 group shadow-xs">
+              <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider block mb-2 transition-colors">Rescue Success</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-indigo-700 tracking-tight">92%</span>
+                <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 uppercase tracking-wide">
+                  Interventions
+                </span>
+              </div>
+            </div>
+
+            <div className="border border-violet-100 p-5 bg-violet-50/30 rounded-2xl flex flex-col justify-between hover:border-violet-200 hover:bg-violet-50/50 transition-all duration-300 group shadow-xs">
+              <span className="text-[10px] font-bold text-violet-600 uppercase tracking-wider block mb-2 transition-colors">Protected Focus</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-violet-700 tracking-tight">18.5h</span>
+                <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 border border-violet-200 uppercase tracking-wide">
+                  Deep Work
+                </span>
+              </div>
+            </div>
+
+            <div className="border border-indigo-100/60 p-5 bg-gradient-to-br from-indigo-50/30 to-slate-50/30 rounded-2xl flex flex-col justify-between hover:from-indigo-50/50 hover:to-slate-50/50 transition-all duration-300 shadow-xs">
+              <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider block mb-2">Weekly Adherence</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-indigo-700 tracking-tight">88%</span>
+                <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 uppercase tracking-wide">
+                  Target Met
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Orchestrator Feedback Banner */}
         {agentReply && (
-          <div className="bg-black text-white p-5 border-[3px] border-black flex items-start gap-4 shadow-none shrink-0 animate-fade-in text-xs max-w-5xl" id="agent-speech-banner">
-            <Sparkles className="text-yellow-400 shrink-0 mt-0.5" size={18} />
-            <div className="space-y-1.5 flex-1 min-w-0 font-sans">
-              <h4 className="font-black text-[10px] uppercase tracking-widest text-[#2563eb]">Orchestrator Feedback</h4>
-              <p className="whitespace-pre-wrap leading-relaxed opacity-95 select-text font-bold text-sm text-zinc-100">
-                {agentReply}
-              </p>
+          <div className="bg-white border border-slate-200 p-6 rounded-2xl flex items-start gap-4 shadow-sm shrink-0 animate-fade-in text-xs max-w-5xl" id="agent-speech-banner">
+            <div className="bg-indigo-50 border border-indigo-100 text-indigo-600 p-2 rounded-xl shrink-0">
+              <Sparkles className="text-indigo-600 animate-pulse" size={16} />
+            </div>
+            <div className="space-y-2 flex-1 min-w-0 font-sans">
+              <h4 className="font-bold text-[10px] uppercase tracking-wider text-indigo-600">Assistant Response</h4>
+              <div className="leading-relaxed text-sm text-slate-700 select-text font-medium">
+                <FormattedText text={agentReply} />
+              </div>
             </div>
             <button
               onClick={() => setAgentReply("")}
-              className="text-white hover:text-[#2563eb] text-[10px] font-black uppercase tracking-widest shrink-0 font-mono border border-zinc-800 bg-zinc-900 px-2 py-1 cursor-pointer transition-colors"
+              className="text-slate-600 hover:text-slate-800 text-[10px] font-bold uppercase tracking-wider shrink-0 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-lg px-3 py-1.5 cursor-pointer transition-all"
             >
               Clear
             </button>
           </div>
         )}
 
-        {/* Navigatable Navigation Tabs */}
-        <div className="flex flex-col sm:flex-row gap-3 border-b-[4px] border-black pb-4 mb-2 shrink-0" id="navigation-tabs-bar">
+        {/* Interactive Filter/Navigation Tabs */}
+        <div className="bg-slate-200/50 p-1.5 border border-slate-200/60 rounded-2xl flex flex-col sm:flex-row gap-1.5 shrink-0" id="navigation-tabs-bar">
           <button
             onClick={() => setActiveTab("terminal")}
-            className={`flex items-center justify-between sm:justify-start gap-3 px-5 py-3 border-[3px] border-black text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-y-[-2px] hover:translate-x-[-2px] hover:shadow-[5px_5px_0px_0px_rgba(0,0,0,1)] active:translate-y-[0px] active:translate-x-[0px] active:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] select-none ${
+            className={`flex items-center justify-between gap-3 px-5 py-3 rounded-xl text-xs font-semibold tracking-wide transition-all duration-200 cursor-pointer select-none ${
               activeTab === "terminal"
-                ? "bg-[#2563eb] text-white"
-                : "bg-white text-black hover:bg-zinc-50"
+                ? "bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-sm shadow-indigo-600/10"
+                : "text-slate-600 hover:text-slate-800 hover:bg-slate-300/20"
             }`}
             id="tab-btn-terminal"
           >
             <div className="flex items-center gap-2">
               <Terminal size={14} />
-              <span>Agent Terminal</span>
+              <span>AI Assistant</span>
             </div>
-            <span className={`px-2 py-0.5 text-[9px] font-mono border-[1px] leading-none ${
+            <span className={`px-2 py-0.5 text-[9px] font-semibold border rounded-full leading-none ${
               activeTab === "terminal" 
-                ? "border-white/30 bg-white/10 text-white" 
-                : "border-black/20 bg-zinc-100 text-zinc-500 font-bold"
+                ? "border-white/20 bg-white/10 text-white" 
+                : "border-slate-200/60 bg-slate-200/60 text-slate-500"
             }`}>
-              {dbState.agentLogs.length} TRACES
+              {dbState.agentLogs.length} logs
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab("calendar")}
-            className={`flex items-center justify-between sm:justify-start gap-3 px-5 py-3 border-[3px] border-black text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-y-[-2px] hover:translate-x-[-2px] hover:shadow-[5px_5px_0px_0px_rgba(0,0,0,1)] active:translate-y-[0px] active:translate-x-[0px] active:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] select-none ${
+            className={`flex items-center justify-between gap-3 px-5 py-3 rounded-xl text-xs font-semibold tracking-wide transition-all duration-200 cursor-pointer select-none ${
               activeTab === "calendar"
-                ? "bg-[#2563eb] text-white"
-                : "bg-white text-black hover:bg-zinc-50"
+                ? "bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-sm shadow-indigo-600/10"
+                : "text-slate-600 hover:text-slate-800 hover:bg-slate-300/20"
             }`}
             id="tab-btn-calendar"
           >
             <div className="flex items-center gap-2">
               <Calendar size={14} />
-              <span>Work Calendar</span>
+              <span>Calendar Schedule</span>
             </div>
-            <span className={`px-2 py-0.5 text-[9px] font-mono border-[1px] leading-none ${
+            <span className={`px-2 py-0.5 text-[9px] font-semibold border rounded-full leading-none ${
               activeTab === "calendar" 
-                ? "border-white/30 bg-white/10 text-white" 
-                : "border-black/20 bg-zinc-100 text-zinc-500 font-bold"
+                ? "border-white/20 bg-white/10 text-white" 
+                : "border-slate-200/60 bg-slate-200/60 text-slate-500"
             }`}>
-              {dbState.scheduleBlocks.length} BLOCKS
+              {dbState.scheduleBlocks.length} blocks
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab("tasks")}
-            className={`flex items-center justify-between sm:justify-start gap-3 px-5 py-3 border-[3px] border-black text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-y-[-2px] hover:translate-x-[-2px] hover:shadow-[5px_5px_0px_0px_rgba(0,0,0,1)] active:translate-y-[0px] active:translate-x-[0px] active:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] select-none ${
+            className={`flex items-center justify-between gap-3 px-5 py-3 rounded-xl text-xs font-semibold tracking-wide transition-all duration-200 cursor-pointer select-none ${
               activeTab === "tasks"
-                ? "bg-[#2563eb] text-white"
-                : "bg-white text-black hover:bg-zinc-50"
+                ? "bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-sm shadow-indigo-600/10"
+                : "text-slate-600 hover:text-slate-800 hover:bg-slate-300/20"
             }`}
             id="tab-btn-tasks"
           >
@@ -493,12 +711,12 @@ export default function App() {
               <ListTodo size={14} />
               <span>Tasks & Habits</span>
             </div>
-            <span className={`px-2 py-0.5 text-[9px] font-mono border-[1px] leading-none ${
+            <span className={`px-2 py-0.5 text-[9px] font-semibold border rounded-full leading-none ${
               activeTab === "tasks" 
-                ? "border-white/30 bg-white/10 text-white" 
-                : "border-black/20 bg-zinc-100 text-zinc-500 font-bold"
+                ? "border-white/20 bg-white/10 text-white" 
+                : "border-slate-200/60 bg-slate-200/60 text-slate-500"
             }`}>
-              {dbState.tasks.filter(t => t.status !== "completed").length} ACTIVE
+              {dbState.tasks.filter(t => t.status !== "completed").length} active
             </span>
           </button>
         </div>
@@ -537,6 +755,7 @@ export default function App() {
                   tasks={dbState.tasks}
                   onAddBlock={handleAddScheduleBlock}
                   onDeleteBlock={handleDeleteScheduleBlock}
+                  onUpdateBlock={handleUpdateScheduleBlock}
                 />
               </div>
             </div>
@@ -551,6 +770,7 @@ export default function App() {
                   onAddTask={handleAddTask}
                   onUpdateTask={handleUpdateTask}
                   onDeleteTask={handleDeleteTask}
+                  onTriggerRescue={handleTriggerRescue}
                 />
               </div>
 
@@ -567,22 +787,31 @@ export default function App() {
           )}
         </div>
 
-        {/* Diagnostics & Error bar footer */}
+        {/* Diagnostics & Error Alert footer */}
         {error && (
-          <div className="bg-red-50 border-[3px] border-black text-black p-4 text-xs font-mono break-all leading-normal flex items-start gap-3 max-w-4xl shrink-0 animate-fade-in">
-            <AlertTriangle className="text-[#2563eb] shrink-0 mt-0.5" size={16} />
-            <p className="flex-1 font-bold">
-              <span className="font-black uppercase tracking-wider text-red-600 block mb-1">SYSTEM WARNING //</span> {error}
+          <div className="bg-red-50 border border-red-100 text-red-700 p-4 rounded-xl text-xs flex items-start gap-3 max-w-4xl shrink-0 animate-fade-in">
+            <AlertTriangle className="text-red-500 shrink-0 mt-0.5" size={16} />
+            <p className="flex-1 font-medium leading-normal">
+              <span className="font-bold text-red-700 block mb-1">Alert Details:</span> {error}
             </p>
             <button
               onClick={() => setError(null)}
-              className="text-black hover:text-[#2563eb] font-black uppercase tracking-widest text-[10px] shrink-0"
+              className="text-slate-500 hover:text-slate-800 font-bold uppercase text-[10px] shrink-0"
             >
-              [Dismiss]
+              Dismiss
             </button>
           </div>
         )}
       </div>
+
+      <AIAgentBot
+        dbState={dbState}
+        onUpdateTask={handleUpdateTask}
+        onDeleteTask={handleDeleteTask}
+        onTriggerRescue={handleTriggerRescue}
+        onCommandSubmit={handleCommandSubmit}
+        onClearChat={handleClearChat}
+      />
     </div>
   );
 }

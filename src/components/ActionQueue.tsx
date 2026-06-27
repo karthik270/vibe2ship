@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ExecutedAction } from "../types";
 import { Shuffle, Mail, Undo2, Check, ShieldAlert, Sparkles, ReceiptText } from "lucide-react";
+import FormattedText from "./FormattedText";
 
 interface ActionQueueProps {
   actions: ExecutedAction[];
@@ -18,62 +19,67 @@ export default function ActionQueue({
   const getActionIcon = (type: string) => {
     switch (type) {
       case "bulk_defer":
-        return <Shuffle className="text-amber-500 shrink-0" size={16} />;
+        return <Shuffle className="text-amber-600 shrink-0" size={15} />;
       case "draft_email":
-        return <Mail className="text-rose-500 shrink-0" size={16} />;
+        return <Mail className="text-rose-600 shrink-0" size={15} />;
       case "create_doc":
-        return <ReceiptText className="text-sky-500 shrink-0" size={16} />;
+        return <ReceiptText className="text-sky-600 shrink-0" size={15} />;
       default:
-        return <Sparkles className="text-indigo-500 shrink-0" size={16} />;
+        return <Sparkles className="text-indigo-600 shrink-0" size={15} />;
     }
   };
 
   return (
-    <div className="bg-white border-[3px] border-black rounded-none overflow-hidden shadow-none flex flex-col h-[260px]" id="action-queue-panel">
+    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm flex flex-col h-[550px] transition-all duration-300" id="action-queue-panel">
       {/* Header */}
-      <div className="border-b-[3px] border-black bg-white px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <ShieldAlert className="text-black" size={17} />
-          <h2 className="text-xs font-black uppercase tracking-widest text-black">Action Queue</h2>
+      <div className="border-b border-slate-200/80 bg-slate-50/80 px-5 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <ShieldAlert className="text-indigo-600" size={16} />
+          <h2 className="text-xs font-semibold text-slate-800">Execution Sandbox</h2>
         </div>
-        <span className="bg-black text-white text-[9px] uppercase font-black tracking-widest px-2.5 py-1 rounded-none font-mono">
-          SANDBOX
+        <span className="bg-indigo-50 text-indigo-600 border border-indigo-100 text-[10px] px-2.5 py-0.5 rounded-full font-semibold">
+          Rollbacks Allowed
         </span>
       </div>
 
       {/* Body Area */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin">
         {actions.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center p-6 text-zinc-400 gap-2 text-center font-mono py-12">
-            <Check size={20} className="text-[#2563eb]" />
-            <p className="text-[10px] font-black uppercase tracking-wider">System state synced. No actions.</p>
+          <div className="h-full flex flex-col items-center justify-center p-6 text-slate-500 gap-2 text-center py-20">
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <Check size={20} className="text-indigo-600" />
+            </div>
+            <p className="text-xs font-semibold text-slate-700">Environment Sandbox Clear</p>
+            <p className="text-[10px] text-slate-500 font-sans max-w-[200px]">Any automated drafts, bulk rescheduling or deferrals will show here.</p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {actions.map(action => {
               const isExpanded = expandedId === action.id;
               
               return (
                 <div
                   key={action.id}
-                  className={`border-[2px] border-black rounded-none transition-all text-xs ${
+                  className={`border rounded-xl transition-all duration-200 text-xs overflow-hidden ${
                     action.undone
-                      ? "bg-zinc-50 opacity-60 text-zinc-400"
-                      : "bg-white"
+                      ? "bg-slate-50/50 border-slate-200/60 opacity-50"
+                      : "bg-white border-slate-200 hover:border-slate-300 shadow-xs"
                   }`}
                   id={`action-queue-item-${action.id}`}
                 >
                   <div
                     onClick={() => setExpandedId(isExpanded ? null : action.id)}
-                    className="p-2.5 flex items-start justify-between gap-3 cursor-pointer hover:bg-zinc-50/50"
+                    className="p-3.5 flex items-center justify-between gap-4 cursor-pointer"
                   >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      {getActionIcon(action.actionType)}
-                      <div className="min-w-0">
-                        <p className={`font-bold uppercase tracking-tight truncate ${action.undone ? "line-through text-zinc-400" : "text-black"}`}>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="bg-slate-50 p-2 border border-slate-200 rounded-lg">
+                        {getActionIcon(action.actionType)}
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <p className={`font-semibold text-slate-800 truncate ${action.undone ? "line-through text-slate-400" : ""}`}>
                           {action.details}
                         </p>
-                        <p className="text-[10px] text-zinc-500 font-mono font-bold">
+                        <p className="text-[10px] text-slate-500 font-medium">
                           {new Date(action.timestamp).toLocaleTimeString()}
                         </p>
                       </div>
@@ -86,44 +92,49 @@ export default function ActionQueue({
                           onUndo(action.id);
                         }}
                         disabled={undoingId === action.id}
-                        className="bg-white hover:bg-black hover:text-white text-black border-[2px] border-black rounded-none px-3 py-1.5 flex items-center gap-1 font-black uppercase text-[10px] tracking-wider transition-all cursor-pointer disabled:opacity-50 shrink-0"
+                        className="bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-600 border border-indigo-100 rounded-lg px-3 py-1.5 flex items-center gap-1.5 font-semibold text-[11px] transition-all cursor-pointer disabled:opacity-40"
                         title="Rollback action"
                         id={`undo-action-btn-${action.id}`}
                       >
-                        <Undo2 size={11} /> {undoingId === action.id ? "Undoing..." : "Undo"}
+                        <Undo2 size={11} /> 
+                        <span>{undoingId === action.id ? "Undoing..." : "Undo"}</span>
                       </button>
                     )}
 
                     {action.undone && (
-                      <span className="bg-zinc-100 text-zinc-400 font-black font-mono text-[9px] px-2 py-1 border-[2px] border-zinc-200 select-none uppercase">
+                      <span className="bg-slate-100 text-slate-500 border border-slate-200 text-[10px] px-2.5 py-1 rounded-lg font-semibold select-none">
                         Undone
                       </span>
                     )}
                   </div>
 
                   {isExpanded && !action.undone && (
-                    <div className="px-3 pb-3 pt-2.5 border-t-[2px] border-black bg-zinc-50 text-[11px] font-mono leading-relaxed space-y-2 text-black">
+                    <div className="px-4 pb-4 pt-3.5 border-t border-slate-200 bg-slate-50 text-xs leading-relaxed space-y-3">
                       {action.actionType === "draft_email" && (
-                        <div className="p-2.5 bg-white border-[2px] border-black rounded-none shadow-none space-y-1">
-                          <p><span className="font-bold text-zinc-500 uppercase tracking-widest text-[9px]">To:</span> {action.data.to}</p>
-                          <p><span className="font-bold text-zinc-500 uppercase tracking-widest text-[9px]">Subject:</span> {action.data.subject}</p>
-                          <hr className="border-black" />
-                          <p className="text-black select-all font-sans font-bold whitespace-pre-wrap">{action.data.body}</p>
+                        <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-2 shadow-xs">
+                          <p><span className="font-semibold text-slate-400 text-[10px] uppercase tracking-wider block">To</span> <span className="text-slate-800">{action.data.to}</span></p>
+                          <p><span className="font-semibold text-slate-400 text-[10px] uppercase tracking-wider block mt-1.5">Subject</span> <span className="text-slate-800 font-medium">{action.data.subject}</span></p>
+                          <hr className="border-slate-100 my-2" />
+                          <div className="text-slate-700 font-medium leading-relaxed">
+                            <FormattedText text={action.data.body} />
+                          </div>
                         </div>
                       )}
 
                       {action.actionType === "bulk_defer" && (
-                        <div className="space-y-1.5 bg-white p-2.5 border-[2px] border-black rounded-none">
-                          <p className="font-black text-black uppercase tracking-widest text-[9px]">Rollback snapshots:</p>
-                          <ul className="list-disc pl-4 space-y-0.5 text-zinc-600 font-bold text-[10px]">
+                        <div className="space-y-2 bg-white border border-slate-200 p-3 rounded-xl shadow-xs">
+                          <p className="font-semibold text-slate-400 text-[10px] uppercase tracking-wider">Restored Snapshots:</p>
+                          <ul className="space-y-1.5 text-slate-600 font-medium text-[11px]">
                             {(action.data.restores || []).map((t: any) => (
-                              <li key={t.id}>
-                                Task ID <span className="font-mono">{t.id}</span>: Restores status <span className="text-[#2563eb]">'{t.status}'</span>
+                              <li key={t.id} className="flex items-center gap-1.5">
+                                <span className="w-1 h-1 bg-amber-500 rounded-full" />
+                                <span>Task {t.id}: Resets to '{t.status}'</span>
                               </li>
                             ))}
                             {action.data.createdBlocks && (
-                              <li>
-                                Calendar Focus blocks generated: <span className="text-[#2563eb] font-bold font-mono">{action.data.createdBlocks.length}</span>
+                              <li className="flex items-center gap-1.5">
+                                <span className="w-1 h-1 bg-indigo-500 rounded-full" />
+                                <span>Calendar Focus blocks created: <strong className="text-indigo-600">{action.data.createdBlocks.length}</strong></span>
                               </li>
                             )}
                           </ul>
@@ -131,8 +142,8 @@ export default function ActionQueue({
                       )}
 
                       {action.actionType === "book_calendar" && (
-                        <div className="bg-white p-2.5 border-[2px] border-black rounded-none text-zinc-600 font-bold">
-                          <p>Created schedule blocks IDs: {action.data.createdBlocks?.join(", ")}</p>
+                        <div className="bg-white border border-slate-200 p-3 rounded-xl text-slate-600 font-medium shadow-xs">
+                          <p>Created schedule block IDs: <strong className="text-indigo-600">{action.data.createdBlocks?.join(", ")}</strong></p>
                         </div>
                       )}
                     </div>
