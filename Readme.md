@@ -1,6 +1,37 @@
-# PLANNER.AI // Neo-Brutalist Multi-User Agentic Scheduler
+# PLANNER.AI // Human-Centric Ambient Agentic Scheduler
 
-An advanced full-stack task scheduling and habit cultivation suite powered by an offline-simulated or Gemini-backed AI agent architecture. Designed with a striking, high-contrast, high-density Neo-Brutalist interface, **PLANNER.AI** leverages multi-user local partitioning to link each user's workspaces directly to their email ID with zero cross-leakage.
+An advanced full-stack task scheduling and habit cultivation suite powered by an offline-simulated or Gemini-backed AI agent architecture. Designed with a striking, clean, human-centric ambient white and slate dashboard, **PLANNER.AI** leverages multi-user local partitioning to link each user's workspaces directly to their email ID with zero cross-leakage.
+
+```
++---------------------------------------------------------------------------------+
+|                                   PLANNER.AI                                    |
+|                                                                                 |
+|   +-----------------------+   +------------------------+   +----------------+   |
+|   |   Agent Terminal      |   |   Work Calendar        |   | Tasks & Habits |   |
+|   |                       |   |                        |   |                |   |
+|   |  - Prompt input       |   |  - Swimlane visualizer |   | - Priority list|   |
+|   |  - Multi-agent traces |   |  - Reserve blocks      |   | - Streak logs  |   |
+|   |  - Action undo queue  |   |  - Overlap alarms      |   | - Goal tracker |   |
+|   +-----------+-----------+   +-----------+------------+   +--------+-------+   |
++---------------+---------------------------+-------------------------+-----------+
+                |                           |                         |
+                +---------------------------+-------------------------+
+                                            |  HTTP API (x-user-email Header)
+                                            v
+                               +------------+------------+
+                               |     Express.js Server   |
+                               |        (Port 3000)      |
+                               +------------+------------+
+                                            |
+                         +------------------+------------------+
+                         |                                     |
+                         v                                     v
+           +-------------+-------------+         +-------------+-------------+
+           |    Local Database Store   |         |      Google Gemini API    |
+           |     `_db_store.json`      |         |      (`gemini-3.5-flash`) |
+           |  (Partitioned by Email)   |         |      (Smart orchestrator) |
+           +---------------------------+         +---------------------------+
+```
 
 ---
 
@@ -10,7 +41,7 @@ An advanced full-stack task scheduling and habit cultivation suite powered by an
 | :--- | :--- | :--- |
 | **Frontend Runtime** | React 18+ & TypeScript | Strong structural type safety, robust state composition, and predictable rendering pipelines. |
 | **Bundling & Dev** | Vite | Ultra-fast Hot Module Replacement (HMR) simulation, clean production asset builds, and rapid loading. |
-| **Styling Paradigm** | Tailwind CSS | Utility-first, expressive responsive layout classes. Fully custom borders, brutalist offsets, and custom font layouts without bulky UI library overhead. |
+| **Styling Paradigm** | Tailwind CSS | Utility-first, expressive responsive layout classes. Custom frosted glass backdrops, border gradients, and gorgeous typographic hierarchies. |
 | **Icons Library** | Lucide React | High-legibility, standard, clean SVG geometric outline vectors. |
 | **Backend Service**| Express.js & tsx | Fast modular JSON endpoints serving both static UI shells and full-stack API proxy routes on Port 3000. |
 | **Database Store** | Local Partitioned JSON Store (`_db_store.json`) | Durable local state synchronization with standard CJS operations, zero-config overhead, and immediate local portability. |
@@ -18,17 +49,18 @@ An advanced full-stack task scheduling and habit cultivation suite powered by an
 
 ---
 
-## 🎨 Architectural & Design Decisions
+## 🎨 Design Philosophy & Aesthetic Decisions
 
-### 1. Neo-Brutalist Design Philosophy (High Contrast & High Density)
-*   **The Vibe:** Bold, deliberate, raw, and high-contrast styling using bright blue primary colors (`#2563eb`), heavy thick borders (`border-[3px] border-black`), custom retro block shadows (`shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]`), and uppercase headers.
-*   **Aesthetic Rhythm:** Replaced standard "AI-slop" soft gradients and blurry drop-shadows with sharp negative margins, distinct lines, and clean typographic pairings ("Space Grotesk" displays with "JetBrains Mono" indicator metrics).
+### 1. The Transition to Human-Centric Design
+We consciously departed from blocky, rigid neo-brutalist structures and heavy dark themes to craft a highly polished, clean, and elegant **Ambient White & Slate Theme**:
+*   **The Vibe:** A clean, eye-safe, and airy minimalist light palette featuring a soft off-white canvas, sophisticated slate borders (`border-slate-200/80`), subtle indigo accents, and modern hover effects.
+*   **Aesthetic Balance:** Rigid borders and dark canvases are replaced with delicate shadow accents (`shadow-sm`), subtle indigo radial backgrounds, and a high-readability typographic layout. The pairing of expressive geometric headings with monospaced indicator tags ensures structured priority parsing without cognitive fatigue.
 
 ### 2. Multi-User Secure Partitioning
 To transition from a sandbox mockup to a production-ready application, we introduced a robust secure storage mapping engine:
 *   **The Challenge:** Multiple users accessing the same hosted dev instance must never view each other's schedules or task pipelines.
 *   **The Solution:** An elegant **Auth Matrix** (`/src/components/AuthScreen.tsx`) where users register/sign-in with any email ID. All mail types are permitted and tested against strict email pattern verification regexes.
-*   **User Headers:** The app maintains state separation by injecting a custom headers middleware payload `x-user-email` on all outgoing API fetches (`apiFetch`). The Express server parses this header, lazily initializing a isolated data volume segment for that specific normalized email within `_db_store.json`.
+*   **User Headers:** The app maintains state separation by injecting a custom headers middleware payload `x-user-email` on all outgoing API fetches. The Express server parses this header, lazily initializing an isolated data volume segment for that specific normalized email within `_db_store.json`.
 
 ### 3. Tabbed Multi-Screen Workspace Layout
 To enhance productivity and prevent cognitive overload, the interface was re-architected into modular, navigatable panels on a single page, avoiding distracting layout reflows:
@@ -49,13 +81,51 @@ To enhance productivity and prevent cognitive overload, the interface was re-arc
 
 ### ⏱️ Urgency × Impact Priority Scoring
 *   Dynamic background prioritization algorithm:
-    $$\text{Priority Score} = (\text{Impact} \times 10) + \left(\frac{\text{Hours Left}}{\text{Estimated Duration}}\right)^{-1}$$
-*   Tasks automatically shift visually between **HIGH** (red badge), **MED** (yellow badge), and **LOW** (zinc badge) urgencies as deadlines grow closer.
+    $$\text{Priority Score} = \text{Min}\left(100, \text{Max}\left(5, \frac{\text{Urgency} \times \text{Impact} \times 10}{0.7 + \text{Effort} \times 0.05}\right)\right)$$
+*   Tasks automatically shift visually between **High Priority** (glowing red badge), **Medium Priority** (amber badge), and **Low Priority** (slate badge) as deadlines grow closer.
 
 ### 🔄 Multi-Tier Action Undo Pipeline (Rollback Engine)
 *   Every agent action or bulk mutation registers as a distinct record in the **Action Queue**.
 *   Users can review exactly what payloads were altered (e.g. email draft targets, task list restructures, scheduled focus block IDs).
 *   Pressing **Rollback** reconstructs and applies the exact state snapshots prior to that operation.
+
+---
+
+## 🔌 API Route Reference
+
+All API calls require the `x-user-email` header to identify the corresponding isolated workspace sandbox partition.
+
+### Authentication
+*   `POST /api/auth/login` - Authenticates user. Requires `{ email, password }`. Matches format against standard regexes.
+*   `POST /api/auth/signup` - Registers a new user. Initializes `defaultState` values on registration under `_db_store.json`.
+
+### Workspace State Management
+*   `GET /api/db/get` - Retrieves the user's isolated workspace. Returns preferences, tasks, goals, habits, schedule blocks, notifications, and logs.
+*   `POST /api/db/update-preferences` - Updates user configurations (workHoursStart, workHoursEnd, autoReplan).
+
+### Tasks CRUD
+*   `POST /api/db/tasks` - Creates a new task. Can optionally link to a Goal.
+*   `PUT /api/db/tasks/:id` - Updates task properties (status, title, deadline, impact, effort). Automatically computes linked Goal progress metrics.
+*   `DELETE /api/db/tasks/:id` - Removes task and drops linked calendar focus blocks.
+
+### Goals & Milestones
+*   `POST /api/db/goals` - Creates a new macro goal.
+*   `PUT /api/db/goals/:id` - Updates goal metadata.
+*   `DELETE /api/db/goals/:id` - Deletes a goal.
+
+### Consistency Loops (Habits)
+*   `POST /api/db/habits` - Creates a tracked habit.
+*   `POST /api/db/habits/:id/toggle` - Records a checklist log for today, dynamically updating streaks and generating success notifications.
+*   `DELETE /api/db/habits/:id` - Drops a tracked habit.
+
+### Focus Planning Calendar
+*   `POST /api/db/schedule-blocks` - Reserves manual block time linked to any active task.
+*   `DELETE /api/db/schedule-blocks/:id` - Deletes a focus block.
+
+### Multi-Agent Interaction & Rollbacks
+*   `POST /api/agent/command` - Passes natural language directives to the Multi-Agent team (Orchestrator, Prioritizer, Scheduler, Executor, Nudge). Supports raw Gemini execution or sandbox simulation fallback.
+*   `POST /api/action/:id/undo` - Rollback engine triggers. Undoes bulk postponements, bulk deferrals, and created focus blocks.
+*   `POST /api/agent/clear-logs` - Resets and clears reasoning trace logs.
 
 ---
 
@@ -82,10 +152,14 @@ npm run dev
 ### 4. Build & Compile for Production
 ```bash
 npm run build
+```
+
+This production build compiles the frontend static assets under `/dist` and bundles the backend TypeScript Express app into a self-contained CommonJS file `/dist/server.cjs` using `esbuild`. Run the compiled application using:
+
+```bash
 npm run start
 ```
-The build process bundles the frontend static assets under `/dist` and compiles the backend TypeScript Express app into a self-contained CommonJS file `/dist/server.cjs` using `esbuild`.
 
 ---
 
-*PLANNER.AI - Built with structural elegance, bold Neo-Brutalist identity, and absolute user isolation.*
+*PLANNER.AI - Built with structural elegance, a polished light ambient aesthetic, and absolute user isolation.*
